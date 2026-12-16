@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Realistic Bedrock Ragdoll Studio (Real 3D RigidBody + Hinge/ConeTwist Physics)</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  body { margin: 0; overflow: hidden; background: #14161d; color: #e2e8f0; }
+  #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+
+  #ui-panel {
+    position: fixed; top: 14px; left: 14px; width: 330px; max-height: calc(100vh - 28px);
+    background: rgba(20, 23, 32, 0.93);
+    border: 1px solid #2d3344; border-radius: 10px; padding: 14px;
+    overflow-y: auto; z-index: 20; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  h1 { margin: 0 0 4px 0; font-size: 15px; color: #f8fafc; font-weight: 700; }
+  .sub { font-size: 11px; color: #94a3b8; margin-bottom: 10px; line-height: 1.35; }
+  .sub b { color: #38bdf8; }
+
+  .btn-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  button {
+    flex: 1; background: #262c3a; color: #f1f5f9; border: 1px solid #384152;
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: 0.12s;
+  }
+  button:hover:not(:disabled) { background: #333b4d; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.btn-start { background: #0284c7; border-color: #0369a1; }
+  button.btn-start:hover:not(:disabled) { background: #0369a1; }
+  button.btn-stop { background: #dc2626; border-color: #b91c1c; }
+  button.btn-stop:hover:not(:disabled) { background: #b91c1c; }
+  button.btn-dl { background: #16a34a; border-color: #15803d; }
+  button.btn-dl:hover:not(:disabled) { background: #15803d; }
+
+  .section { margin-top: 10px; padding-top: 10px; border-top: 1px solid #2a3040; }
+  .section-title {
+    font-size: 12px; font-weight: 700; color: #e2e8f0; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  input[type="file"], input[type="text"], select {
+    width: 100%; font-size: 11px; color: #cbd5e1; background: #181b24;
+    border: 1px solid #2e3546; border-radius: 6px; padding: 5px 6px;
+  }
+  select { cursor: pointer; }
+
+  #world-collide-box {
+    background: #181c26; border: 1px solid #2c3345; border-radius: 7px; padding: 8px;
+    margin-top: 6px;
+  }
+  .mini-btns { display: flex; gap: 4px; margin-bottom: 6px; }
+  .mini-btns button { padding: 3px 6px; font-size: 10px; }
+  .bones-scroll {
+    max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+  }
+  .bone-card {
+    background: #202532; border: 1px solid #2e3648; border-radius: 5px; padding: 5px 7px;
+  }
+  .bone-card.selected { border-color: #38bdf8; background: #1e293b; }
+  .bone-header {
+    display: flex; justify-content: space-between; align-items: center; font-size: 11px; cursor: pointer;
+  }
+  .bone-header span { font-weight: 600; color: #f1f5f9; }
+  .cubes-sublist {
+    margin-top: 4px; padding-left: 8px; border-left: 2px solid #334155;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .cube-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: #94a3b8;
+  }
+  .cube-row label, .bone-header label {
+    display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;
+  }
+
+  .angle-grid {
+    display: grid; grid-template-columns: 24px 1fr 1fr; gap: 5px; align-items: center;
+    font-size: 12px; margin-top: 4px;
+  }
+  .angle-grid .hdr { font-size: 10px; color: #94a3b8; text-align: center; }
+  .angle-grid input[type="number"] {
+    width: 100%; background: #161922; border: 1px solid #333b4e; color: #fff;
+    border-radius: 4px; padding: 4px 6px; font-size: 12px; text-align: center;
+  }
+
+  .check-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; margin-bottom: 6px;
+  }
+  #status-bar {
+    margin-top: 10px; padding: 6px 8px; background: #181b24; border-radius: 6px;
+    font-size: 11px; color: #94a3b8; border: 1px solid #2a3040;
+  }
+  #anim-info {
+    font-size: 10px; color: #94a3b8; margin-top: 6px; max-height: 140px;
+    overflow-y: auto; background: #0f1219; border: 1px solid #2a3040;
+    border-radius: 5px; padding: 6px; white-space: pre-wrap; line-height: 1.4;
+  }
+  .field-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+  .field-row label { font-size: 11px; color: #94a3b8; min-width: 72px; }
+  .field-row input, .field-row select { flex: 1; }
+
+  .collide-list-wrap { max-height: 150px; overflow-y: auto; }
+  .collide-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 2px; font-size: 10px; border-bottom: 1px solid #1e293b;
+  }
+  .collide-item:last-child { border-bottom: none; }
+  .collide-item label { display: flex; align-items: center; gap: 5px; cursor: pointer; width: 100%; }
+  .badge-true { color: #4ecca3; font-weight: 700; }
+  .badge-false { color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div id="ui-panel">
+  <h1>Bedrock Ragdoll Studio (Real 3D Collide)</h1>
+  <div class="sub">
+    Root кость: <b>первая без parent</b>. Пустые кости (без кубиков) получают массу от детей
+    и не вращаются — стабильная физика без тряски.
+  </div>
+
+  <div class="btn-row">
+    <button id="btn-start" class="btn-start">▶ Старт / Запись</button>
+    <button id="btn-stop" class="btn-stop" disabled>⏹ Стоп</button>
+  </div>
+  <div class="btn-row">
+    <button id="btn-push">💥 Толкнуть (Пробел)</button>
+    <button id="btn-reset">Сбросить позу</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Экспорт анимации <b>.animation.json</b>:</div>
+    <div class="field-row">
+      <label>Имя:</label>
+      <input type="text" id="anim-name" value="animation.ragdoll.physics">
+    </div>
+    <div class="field-row">
+      <label>Loop:</label>
+      <select id="anim-loop">
+        <option value="false">false</option>
+        <option value="true">true</option>
+        <option value="hold_on_last_frame" selected>hold_on_last_frame</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <label>Формат:</label>
+      <select id="anim-format">
+        <option value="simple">simple (array)</option>
+        <option value="advanced" selected>advanced (catmullrom)</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button id="btn-dl" class="btn-dl">⬇ Скачать animation.json</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Анализ .animation.json (понимает лимиты):</div>
+    <input type="file" id="anim-upload" accept=".json,.animation.json">
+    <div id="anim-info">Загрузите .animation.json — покажу кости и их min/max.</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Импорт модели <b>.geo / .geo.json</b>:</div>
+    <input type="file" id="geo-upload" accept=".geo,.json,.geo.json,*/*">
+
+    <div id="world-collide-box">
+      <div class="section-title" style="margin-bottom:4px; font-size:11px;">
+        <span>Настройки костей и кубиков (Collide с миром):</span>
+      </div>
+      <div class="mini-btns">
+        <button id="world-all-false">Мир: Все false</button>
+        <button id="world-all-true">Мир: Все true</button>
+      </div>
+      <div id="bones-list" class="bones-scroll"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">
+      <span>Настройка выбранной кости:</span>
+      <span id="sel-bone-name" style="color:#38bdf8;">-</span>
+    </div>
+
+    <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">Углы сгиба сустава (градусы):</div>
+    <div class="angle-grid">
+      <div></div><div class="hdr">Мин°</div><div class="hdr">Макс°</div>
+      <b>X:</b>
+      <input type="number" id="lim-x-min" value="-95" step="5">
+      <input type="number" id="lim-x-max" value="95" step="5">
+      <b>Y:</b>
+      <input type="number" id="lim-y-min" value="-60" step="5">
+      <input type="number" id="lim-y-max" value="60" step="5">
+      <b>Z:</b>
+      <input type="number" id="lim-z-min" value="-95" step="5">
+      <input type="number" id="lim-z-max" value="95" step="5">
+    </div>
+
+    <div style="margin-top:10px; padding-top:8px; border-top:1px solid #2a3040;">
+      <div style="font-size:12px; font-weight:700; color:#e2e8f0; margin-bottom:6px;">Collide с другими костями (включая parent/child):</div>
+      <div class="btn-row">
+        <button id="collide-all-false">Все false</button>
+        <button id="collide-all-true">Все true</button>
+      </div>
+      <div id="collide-list" class="collide-list-wrap"></div>
+    </div>
+  </div>
+
+  <div id="status-bar">Готово! Нажмите Старт / Запись или ткните в модель.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14161d);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 150);
+camera.position.set(3.2, 2.2, 4.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap;
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.2, 0);
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.update();
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+dirLight.position.set(4, 9, 5);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+scene.add(dirLight);
+
+const floorMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0x1e222d, roughness: 0.85 })
+);
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+
+const grid = new THREE.GridHelper(40, 40, 0x38bdf8, 0x282d3c);
+grid.position.y = 0.001;
+scene.add(grid);
+
+const DEFAULT_MODEL = {
+  "format_version": "1.12.0",
+  "minecraft:geometry": [{
+    "description": { "identifier": "geometry.humanoid.ragdoll", "texture_width": 64, "texture_height": 64 },
+    "bones": [
+      { "name": "bone", "pivot": [0, 0, 0] },
+      { "name": "waist", "parent": "bone", "pivot": [0, 12, 0] },
+      { "name": "body", "parent": "waist", "pivot": [0, 12, 0], "cubes": [{ "origin": [-4, 12, -2], "size": [8, 12, 4] }] },
+      { "name": "head", "parent": "body", "pivot": [0, 24, 0], "cubes": [{ "origin": [-4, 24, -4], "size": [8, 8, 8] }] },
+      { "name": "leftArm", "parent": "body", "pivot": [5, 22, 0], "cubes": [{ "origin": [4, 12, -2], "size": [4, 12, 4] }] },
+      { "name": "rightArm", "parent": "body", "pivot": [-5, 22, 0], "cubes": [{ "origin": [-8, 12, -2], "size": [4, 12, 4] }] },
+      { "name": "leftLeg", "parent": "waist", "pivot": [1.9, 12, 0], "cubes": [{ "origin": [-0.1, 0, -2], "size": [4, 12, 4] }] },
+      { "name": "rightLeg", "parent": "waist", "pivot": [-1.9, 12, 0], "cubes": [{ "origin": [-3.9, 0, -2], "size": [4, 12, 4] }] }
+    ]
+  }]
+};
+
+const PX = 1 / 16;
+const rootContainer = new THREE.Group();
+scene.add(rootContainer);
+
+let bones = [];
+let boneByName = new Map();
+let bonePairs = [];
+let collisionPairs = new Set();
+let selectedBone = null;
+let running = false;
+let simTime = 0;
+let keyframes = [];
+let totalRagdollMass = 1.0;
+let actualRootCache = null;
+
+function pairKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+function canPairCollide(nameA, nameB) { return collisionPairs.has(pairKey(nameA, nameB)); }
+function setPairCollision(nameA, nameB, enabled) {
+  if (nameA === nameB) return;
+  const key = pairKey(nameA, nameB);
+  if (enabled) collisionPairs.add(key);
+  else collisionPairs.delete(key);
+}
+
+// ★ ПРАВИЛО: кость без parent = root. Единственная точка входа.
+function findActualRoot() {
+  for (let i = 0; i < bones.length; i++) {
+    if (!bones[i].parent) return bones[i];
+  }
+  return null;
+}
+
+function getDefaultAnglesDeg(boneName) {
+  const n = boneName.toLowerCase();
+  if (n.includes('head') || n.includes('neck')) {
+    return { x: [-50, 55], y: [-50, 50], z: [-40, 40] };
+  }
+  if (n.includes('waist') || n.includes('body') || n.includes('chest')) {
+    return { x: [-55, 65], y: [-35, 35], z: [-40, 40] };
+  }
+  if (n.includes('arm')) {
+    return { x: [-140, 125], y: [-70, 70], z: [-125, 125] };
+  }
+  if (n.includes('leg')) {
+    return { x: [-100, 30], y: [-35, 35], z: [-50, 50] };
+  }
+  return { x: [-95, 95], y: [-60, 60], z: [-95, 95] };
+}
+
+const statusBar = document.getElementById('status-bar');
+function setStatus(txt) { statusBar.textContent = txt; }
+
+class BoneNode {
+  constructor(bData, idx) {
+    this.name = bData.name;
+    this.parentName = bData.parent || null;
+    this.parent = null;
+    this.children = [];
+
+    const p = bData.pivot || [0, 0, 0];
+    this.bindPivot = new THREE.Vector3(-p[0] * PX, p[1] * PX, p[2] * PX);
+    this.bindRotDeg = bData.rotation ? [-bData.rotation[0], -bData.rotation[1], bData.rotation[2]] : [0, 0, 0];
+
+    this.group = new THREE.Group();
+    this.limits = getDefaultAnglesDeg(this.name);
+
+    this.cubes = [];
+    const rawCubes = bData.cubes || [];
+    rawCubes.forEach((c, cIdx) => {
+      const inf = (c.inflate || 0) * PX;
+      const rawX = c.size[0] * PX + inf * 2;
+      const rawY = c.size[1] * PX + inf * 2;
+      const rawZ = c.size[2] * PX + inf * 2;
+      const isFlat = rawX <= 0.002 || rawY <= 0.002 || rawZ <= 0.002;
+      const sx = Math.max(0.015, rawX);
+      const sy = Math.max(0.015, rawY);
+      const sz = Math.max(0.015, rawZ);
+
+      const geo = new THREE.BoxGeometry(sx, sy, sz);
+      const col = new THREE.Color().setHSL((idx * 0.14 + cIdx * 0.05) % 1, 0.6, 0.52);
+      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.35 })
+      );
+      mesh.add(edges);
+
+      const cx = -(c.origin[0] + c.size[0] / 2) * PX;
+      const cy = (c.origin[1] + c.size[1] / 2) * PX;
+      const cz = (c.origin[2] + c.size[2] / 2) * PX;
+      const offset = new THREE.Vector3(cx, cy, cz).sub(this.bindPivot);
+
+      if (c.rotation) {
+        const cPiv = c.pivot
+          ? new THREE.Vector3(-c.pivot[0] * PX, c.pivot[1] * PX, c.pivot[2] * PX).sub(this.bindPivot)
+          : offset;
+        const holder = new THREE.Group();
+        holder.position.copy(cPiv);
+        holder.rotation.set(
+          THREE.MathUtils.degToRad(-c.rotation[0]),
+          THREE.MathUtils.degToRad(-c.rotation[1]),
+          THREE.MathUtils.degToRad(c.rotation[2]),
+          'ZYX'
+        );
+        mesh.position.copy(offset).sub(cPiv);
+        holder.add(mesh);
+        this.group.add(holder);
+      } else {
+        mesh.position.copy(offset);
+        this.group.add(mesh);
+      }
+
+      mesh.userData.bone = this;
+      const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+      const worldCollideDefault = !isFlat;
+      const isMainBox = (!c.inflate || c.inflate === 0) &&
+                        c.size[0] >= 2 && c.size[1] >= 2 && c.size[2] >= 2 &&
+                        !c.rotation;
+
+      if (!worldCollideDefault) {
+        mat.transparent = true;
+        mat.opacity = 0.5;
+      }
+      this.cubes.push({
+        index: cIdx,
+        label: `Cube #${cIdx + 1} (${c.size[0]}×${c.size[1]}×${c.size[2]})`,
+        mesh,
+        hx, hy, hz,
+        radius: Math.sqrt(hx * hx + hy * hy + hz * hz),
+        worldCollide: worldCollideDefault,
+        isMainBox,
+        cx: 0, cy: 0, cz: 0,
+        ax0x: 1, ax0y: 0, ax0z: 0,
+        ax1x: 0, ax1y: 1, ax1z: 0,
+        ax2x: 0, ax2y: 0, ax2z: 1
+      });
+    });
+
+    this.pos = new THREE.Vector3();
+    this.vel = new THREE.Vector3();
+    this.quat = new THREE.Quaternion();
+    this.angVel = new THREE.Vector3();
+    this.initQuat = new THREE.Quaternion();
+    this.invInitQuat = new THREE.Quaternion();
+
+    this.localPivotOffset = new THREE.Vector3();
+    this.parentLocalAnchor = new THREE.Vector3();
+    this.mass = 1.0;
+    this.invMass = 1.0;
+    this.invInertia = 1.0;
+  }
+}
+
+function focusCameraOnModel() {
+  rootContainer.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(rootContainer);
+  if (box.isEmpty()) return;
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  box.getCenter(center);
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z, 1.2);
+  const dist = Math.max(2.6, maxDim * 1.65);
+
+  controls.target.copy(center);
+  camera.position.set(center.x + dist * 0.65, center.y + dist * 0.45, center.z + dist * 0.85);
+  controls.update();
+}
+
+function buildModel(json) {
+  while (rootContainer.children.length > 0) rootContainer.remove(rootContainer.children[0]);
+  bones = [];
+  boneByName.clear();
+  bonePairs = [];
+  collisionPairs.clear();
+
+  let geo = json['minecraft:geometry'] ? json['minecraft:geometry'][0] : null;
+  if (!geo) {
+    const legacyKey = Object.keys(json).find(k => k.startsWith('geometry.'));
+    if (legacyKey) geo = json[legacyKey];
+  }
+  if (!geo || !Array.isArray(geo.bones)) {
+    setStatus('Ошибка: в файле не найден массив bones (.geo / .geo.json).');
+    return;
+  }
+
+  geo.bones.forEach((b) => {
+    const node = new BoneNode(b, bones.length);
+    bones.push(node);
+    boneByName.set(node.name, node);
+  });
+
+  bones.forEach(b => {
+    if (b.parentName && boneByName.has(b.parentName)) {
+      b.parent = boneByName.get(b.parentName);
+      b.parent.children.push(b);
+      b.parent.group.add(b.group);
+    } else {
+      rootContainer.add(b.group);
+    }
+  });
+
+  const MAX_PAIRS = 800;
+  for (let i = 0; i < bones.length && bonePairs.length < MAX_PAIRS; i++) {
+    for (let j = i + 1; j < bones.length && bonePairs.length < MAX_PAIRS; j++) {
+      const a = bones[i], b = bones[j];
+      if (a.cubes.length === 0 || b.cubes.length === 0) continue;
+      bonePairs.push([a, b]);
+    }
+  }
+  // ★ ВСЕ пары по умолчанию FALSE. Пользователь включает нужные вручную.
+
+  actualRootCache = findActualRoot();
+  resetModelPose();
+  focusCameraOnModel();
+  const firstWithCubes = bones.find(b => b.cubes.length > 0) || bones[0];
+  selectBone(firstWithCubes);
+  renderBonesAndCubesUI();
+  setStatus(`Модель загружена (${bones.length} костей, ${bonePairs.length} пар, масса ${totalRagdollMass.toFixed(1)}кг).`);
+}
+
+function resetModelPose() {
+  stopSim();
+
+  bones.forEach(b => {
+    if (b.parent) {
+      b.group.position.copy(b.bindPivot).sub(b.parent.bindPivot);
+    } else {
+      b.group.position.copy(b.bindPivot);
+    }
+    b.group.rotation.set(
+      THREE.MathUtils.degToRad(b.bindRotDeg[0]),
+      THREE.MathUtils.degToRad(b.bindRotDeg[1]),
+      THREE.MathUtils.degToRad(b.bindRotDeg[2]),
+      'ZYX'
+    );
+  });
+
+  rootContainer.updateMatrixWorld(true);
+
+  const tmp = new THREE.Vector3();
+  const invQ = new THREE.Quaternion();
+  bones.forEach(b => {
+    const pivotWorld = new THREE.Vector3();
+    const worldQuat = new THREE.Quaternion();
+    b.group.getWorldPosition(pivotWorld);
+    b.group.getWorldQuaternion(worldQuat);
+
+    b.quat.copy(worldQuat);
+    b.initQuat.copy(worldQuat);
+    b.invInitQuat.copy(worldQuat).invert();
+    b.vel.set(0, 0, 0);
+    b.angVel.set(0, 0, 0);
+
+    if (b.cubes.length > 0) {
+      let hasMainBox = false;
+      let mbMinX = Infinity, mbMaxX = -Infinity;
+      let mbMinY = Infinity, mbMaxY = -Infinity;
+      let mbMinZ = Infinity, mbMaxZ = -Infinity;
+      let maxR = 0.15;
+
+      b.cubes.forEach(c => {
+        c.mesh.getWorldPosition(tmp);
+        maxR = Math.max(maxR, c.radius);
+        if (!c.isMainBox) return;
+        mbMinX = Math.min(mbMinX, tmp.x - c.hx);
+        mbMaxX = Math.max(mbMaxX, tmp.x + c.hx);
+        mbMinY = Math.min(mbMinY, tmp.y - c.hy);
+        mbMaxY = Math.max(mbMaxY, tmp.y + c.hy);
+        mbMinZ = Math.min(mbMinZ, tmp.z - c.hz);
+        mbMaxZ = Math.max(mbMaxZ, tmp.z + c.hz);
+        hasMainBox = true;
+      });
+
+      if (hasMainBox) {
+        b.pos.set(
+          (mbMinX + mbMaxX) * 0.5,
+          (mbMinY + mbMaxY) * 0.5,
+          (mbMinZ + mbMaxZ) * 0.5
+        );
+        const dx = mbMaxX - mbMinX;
+        const dy = mbMaxY - mbMinY;
+        const dz = mbMaxZ - mbMinZ;
+        b.mass = Math.max(dx * dy * dz * 65.0, 1.0);
+        b.invMass = 1.0 / b.mass;
+        const inertia = (b.mass * (dx * dx + dy * dy + dz * dz)) / 18.0;
+        b.invInertia = 1.0 / Math.max(inertia, 0.025);
+      } else {
+        b.pos.set(0, 0, 0);
+        let totalVol = 0;
+        b.cubes.forEach(c => {
+          c.mesh.getWorldPosition(tmp);
+          const vol = Math.max(0.0002, (c.hx * 2) * (c.hy * 2) * (c.hz * 2));
+          b.pos.addScaledVector(tmp, vol);
+          totalVol += vol;
+        });
+        b.pos.divideScalar(totalVol);
+        b.mass = Math.max(0.8, totalVol * 40.0);
+        b.invMass = 1.0 / b.mass;
+        const inertia = Math.max(0.025, 0.45 * b.mass * maxR * maxR);
+        b.invInertia = 1.0 / inertia;
+      }
+    } else {
+      // Пустая кость — временно ставим базовую массу, реальную получит в reverse-проходе
+      b.pos.copy(pivotWorld);
+      b.mass = 1.0;
+      b.invMass = 1.0;
+      b.invInertia = 1.0 / 0.025;
+    }
+
+    invQ.copy(b.quat).invert();
+    b.localPivotOffset.copy(pivotWorld).sub(b.pos).applyQuaternion(invQ);
+  });
+
+  // ★ REVERSE PASS: пустые кости получают массу = сумма масс детей,
+  //   и invInertia = 0 (жёстко зафиксированы по вращению).
+  //   Обратный проход нужен, чтобы дети (обычно идущие ПОСЛЕ родителей) уже имели финальную массу.
+  for (let i = bones.length - 1; i >= 0; i--) {
+    const b = bones[i];
+    if (b.cubes.length > 0) continue; // у кости есть своя геометрия — её масса уже реальна
+    let childMassSum = 0;
+    for (let c = 0; c < b.children.length; c++) childMassSum += b.children[c].mass;
+    const targetMass = Math.max(childMassSum, 1.0);
+    b.mass = targetMass;
+    b.invMass = 1.0 / targetMass;
+    b.invInertia = 0; // нет вращения — нет вращательной осцилляции
+  }
+
+  const jointWorld = new THREE.Vector3();
+  const pInvQ = new THREE.Quaternion();
+  bones.forEach(b => {
+    if (!b.parent) return;
+    b.group.getWorldPosition(jointWorld);
+    pInvQ.copy(b.parent.quat).invert();
+    b.parentLocalAnchor.copy(jointWorld).sub(b.parent.pos).applyQuaternion(pInvQ);
+  });
+
+  totalRagdollMass = bones.reduce((s, b) => s + (b.cubes.length > 0 ? b.mass : 0), 0);
+  simTime = 0;
+  keyframes = [];
+}
+
+const _rA = new THREE.Vector3();
+const _rB = new THREE.Vector3();
+const _pA = new THREE.Vector3();
+const _pB = new THREE.Vector3();
+const _qAInv = new THREE.Quaternion();
+const _relQuat = new THREE.Quaternion();
+const _initRelQuat = new THREE.Quaternion();
+const _deltaQuat = new THREE.Quaternion();
+const _euler = new THREE.Euler(0, 0, 0, 'ZYX');
+const _relAngVel = new THREE.Vector3();
+const _worldAxis = new THREE.Vector3();
+
+function integrateQuat(q, w, dt) {
+  const halfDt = 0.5 * dt;
+  const wx = w.x * halfDt, wy = w.y * halfDt, wz = w.z * halfDt;
+  const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+  q.x += wx * qw + wy * qz - wz * qy;
+  q.y += wy * qw + wz * qx - wx * qz;
+  q.z += wz * qw + wx * qy - wy * qx;
+  q.w += -wx * qx - wy * qy - wz * qz;
+  q.normalize();
+}
+
+function applyImpulseAtPoint(body, jx, jy, jz, rx, ry, rz) {
+  if (body.invMass === 0) return;
+  body.vel.x += jx * body.invMass;
+  body.vel.y += jy * body.invMass;
+  body.vel.z += jz * body.invMass;
+
+  if (body.invInertia === 0) return; // жёстко зафиксирован по вращению
+
+  const tx = ry * jz - rz * jy;
+  const ty = rz * jx - rx * jz;
+  const tz = rx * jy - ry * jx;
+  body.angVel.x += tx * body.invInertia;
+  body.angVel.y += ty * body.invInertia;
+  body.angVel.z += tz * body.invInertia;
+}
+
+function getEffectiveMass(invMass, invInertia, rx, ry, rz, nx, ny, nz) {
+  const cx = ry * nz - rz * ny;
+  const cy = rz * nx - rx * nz;
+  const cz = rx * ny - ry * nx;
+  const denom = invMass + invInertia * (cx * cx + cy * cy + cz * cz);
+  return denom > 1e-8 ? 1.0 / denom : 0;
+}
+
+function updateCubeOBBCache(cube) {
+  const e = cube.mesh.matrixWorld.elements;
+  cube.cx = e[12]; cube.cy = e[13]; cube.cz = e[14];
+
+  const l0 = Math.hypot(e[0], e[1], e[2]) || 1;
+  cube.ax0x = e[0] / l0; cube.ax0y = e[1] / l0; cube.ax0z = e[2] / l0;
+
+  const l1 = Math.hypot(e[4], e[5], e[6]) || 1;
+  cube.ax1x = e[4] / l1; cube.ax1y = e[5] / l1; cube.ax1z = e[6] / l1;
+
+  const l2 = Math.hypot(e[8], e[9], e[10]) || 1;
+  cube.ax2x = e[8] / l2; cube.ax2y = e[9] / l2; cube.ax2z = e[10] / l2;
+}
+
+let satOverlap = 0, satNx = 0, satNy = 0, satNz = 0;
+
+function testOBBFast(a, b) {
+  const tx = b.cx - a.cx, ty = b.cy - a.cy, tz = b.cz - a.cz;
+  const maxR = a.radius + b.radius;
+  if (tx * tx + ty * ty + tz * tz > maxR * maxR) return false;
+
+  let minOv = 1e9;
+  let bnx = 0, bny = 1, bnz = 0;
+
+  const checkAxis = (ax, ay, az) => {
+    const lenSq = ax * ax + ay * ay + az * az;
+    if (lenSq < 1e-6) return true;
+    const invL = 1 / Math.sqrt(lenSq);
+    ax *= invL; ay *= invL; az *= invL;
+
+    const rA =
+      a.hx * Math.abs(ax * a.ax0x + ay * a.ax0y + az * a.ax0z) +
+      a.hy * Math.abs(ax * a.ax1x + ay * a.ax1y + az * a.ax1z) +
+      a.hz * Math.abs(ax * a.ax2x + ay * a.ax2y + az * a.ax2z);
+    const rB =
+      b.hx * Math.abs(ax * b.ax0x + ay * b.ax0y + az * b.ax0z) +
+      b.hy * Math.abs(ax * b.ax1x + ay * b.ax1y + az * b.ax1z) +
+      b.hz * Math.abs(ax * b.ax2x + ay * b.ax2y + az * b.ax2z);
+
+    const proj = tx * ax + ty * ay + tz * az;
+    const ov = (rA + rB) - Math.abs(proj);
+    if (ov <= 0) return false;
+    if (ov < minOv) {
+      minOv = ov;
+      const sign = proj < 0 ? -1 : 1;
+      bnx = ax * sign; bny = ay * sign; bnz = az * sign;
+    }
+    return true;
+  };
+
+  if (!checkAxis(a.ax0x, a.ax0y, a.ax0z)) return false;
+  if (!checkAxis(a.ax1x, a.ax1y, a.ax1z)) return false;
+  if (!checkAxis(a.ax2x, a.ax2y, a.ax2z)) return false;
+  if (!checkAxis(b.ax0x, b.ax0y, b.ax0z)) return false;
+  if (!checkAxis(b.ax1x, b.ax1y, b.ax1z)) return false;
+  if (!checkAxis(b.ax2x, b.ax2y, b.ax2z)) return false;
+
+  const aAxes = [[a.ax0x, a.ax0y, a.ax0z], [a.ax1x, a.ax1y, a.ax1z], [a.ax2x, a.ax2y, a.ax2z]];
+  const bAxes = [[b.ax0x, b.ax0y, b.ax0z], [b.ax1x, b.ax1y, b.ax1z], [b.ax2x, b.ax2y, b.ax2z]];
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      const cx = aAxes[i][1] * bAxes[j][2] - aAxes[i][2] * bAxes[j][1];
+      const cy = aAxes[i][2] * bAxes[j][0] - aAxes[i][0] * bAxes[j][2];
+      const cz = aAxes[i][0] * bAxes[j][1] - aAxes[i][1] * bAxes[j][0];
+      if (!checkAxis(cx, cy, cz)) return false;
+    }
+  }
+
+  satOverlap = minOv;
+  satNx = bnx; satNy = bny; satNz = bnz;
+  return true;
+}
+
+const DT = 1 / 60;
+const SUBSTEPS = 6;
+const GRAVITY = -12.5;
+
+function stepPhysics() {
+  const sdt = DT / SUBSTEPS;
+
+  for (let s = 0; s < SUBSTEPS; s++) {
+    for (let i = 0; i < bones.length; i++) {
+      const b = bones[i];
+      if (b.invMass === 0) continue;
+
+      b.vel.y += GRAVITY * sdt;
+
+      b.vel.multiplyScalar(0.9992);
+      b.angVel.multiplyScalar(0.9985);
+
+      const vSq = b.vel.lengthSq();
+      const aSq = b.angVel.lengthSq();
+      if (vSq < 0.04) {
+        const f = 0.94 + 0.059 * (vSq / 0.04);
+        b.vel.multiplyScalar(f);
+      }
+      if (aSq < 0.16) {
+        const f = 0.92 + 0.078 * (aSq / 0.16);
+        b.angVel.multiplyScalar(f);
+      }
+      if (vSq < 0.0004 && aSq < 0.002) {
+        b.vel.multiplyScalar(0.75);
+        b.angVel.multiplyScalar(0.75);
+      }
+
+      if (b.vel.lengthSq() > 144) b.vel.setLength(12);
+      if (b.angVel.lengthSq() > 256) b.angVel.setLength(16);
+    }
+
+    for (let iter = 0; iter < 10; iter++) {
+      for (let i = 0; i < bones.length; i++) {
+        const b = bones[i];
+        if (!b.parent) continue;
+
+        const pBody = b.parent;
+        _rA.copy(b.parentLocalAnchor).applyQuaternion(pBody.quat);
+        _rB.copy(b.localPivotOffset).applyQuaternion(b.quat);
+        _pA.copy(pBody.pos).add(_rA);
+        _pB.copy(b.pos).add(_rB);
+
+        const errX = _pB.x - _pA.x;
+        const errY = _pB.y - _pA.y;
+        const errZ = _pB.z - _pA.z;
+        const bias = 0.18 / sdt;
+
+        const vAx = pBody.vel.x + (pBody.angVel.y * _rA.z - pBody.angVel.z * _rA.y);
+        const vAy = pBody.vel.y + (pBody.angVel.z * _rA.x - pBody.angVel.x * _rA.z);
+        const vAz = pBody.vel.z + (pBody.angVel.x * _rA.y - pBody.angVel.y * _rA.x);
+        const vBx = b.vel.x + (b.angVel.y * _rB.z - b.angVel.z * _rB.y);
+        const vBy = b.vel.y + (b.angVel.z * _rB.x - b.angVel.x * _rB.z);
+        const vBz = b.vel.z + (b.angVel.x * _rB.y - b.angVel.y * _rB.x);
+
+        const rvx = vBx - vAx + errX * bias;
+        const rvy = vBy - vAy + errY * bias;
+        const rvz = vBz - vAz + errZ * bias;
+
+        const denom = pBody.invMass + b.invMass +
+          0.5 * (pBody.invInertia * _rA.lengthSq() + b.invInertia * _rB.lengthSq());
+        const effMass = denom > 1e-8 ? 1.0 / denom : 0;
+        const jx = -rvx * effMass;
+        const jy = -rvy * effMass;
+        const jz = -rvz * effMass;
+
+        applyImpulseAtPoint(pBody, -jx, -jy, -jz, _rA.x, _rA.y, _rA.z);
+        applyImpulseAtPoint(b, jx, jy, jz, _rB.x, _rB.y, _rB.z);
+
+        _qAInv.copy(pBody.quat).invert();
+        _relQuat.copy(_qAInv).multiply(b.quat);
+        _initRelQuat.copy(pBody.invInitQuat).multiply(b.initQuat).invert();
+        _deltaQuat.copy(_initRelQuat).multiply(_relQuat);
+        _euler.setFromQuaternion(_deltaQuat, 'ZYX');
+
+        const minX = THREE.MathUtils.degToRad(b.limits.x[0]), maxX = THREE.MathUtils.degToRad(b.limits.x[1]);
+        const minY = THREE.MathUtils.degToRad(b.limits.y[0]), maxY = THREE.MathUtils.degToRad(b.limits.y[1]);
+        const minZ = THREE.MathUtils.degToRad(b.limits.z[0]), maxZ = THREE.MathUtils.degToRad(b.limits.z[1]);
+
+        let corrX = 0, corrY = 0, corrZ = 0;
+        if (_euler.x < minX) corrX = minX - _euler.x;
+        else if (_euler.x > maxX) corrX = maxX - _euler.x;
+        if (_euler.y < minY) corrY = minY - _euler.y;
+        else if (_euler.y > maxY) corrY = maxY - _euler.y;
+        if (_euler.z < minZ) corrZ = minZ - _euler.z;
+        else if (_euler.z > maxZ) corrZ = maxZ - _euler.z;
+
+        if (corrX !== 0 || corrY !== 0 || corrZ !== 0) {
+          _relAngVel.copy(b.angVel).sub(pBody.angVel).applyQuaternion(_qAInv);
+          const wInvSum = pBody.invInertia + b.invInertia;
+          const ratioB = wInvSum > 1e-8 ? b.invInertia / wInvSum : 0;
+          const ratioA = wInvSum > 1e-8 ? pBody.invInertia / wInvSum : 0;
+
+          const applyLimitAxis = (corr, curW, ax, ay, az) => {
+            if (corr === 0) return;
+            const corrDir = Math.sign(corr);
+            const targetW = corrDir * Math.min(Math.abs(corr) * 3.0, 1.5);
+            let deltaW = 0;
+            if (curW * corrDir < 0 || Math.abs(curW) > Math.abs(targetW) + 0.6) {
+              deltaW = targetW - curW;
+            }
+            if (Math.abs(deltaW) < 1e-6) return;
+            _worldAxis.set(ax, ay, az).applyQuaternion(pBody.quat).multiplyScalar(deltaW);
+            if (ratioB > 0) b.angVel.addScaledVector(_worldAxis, ratioB);
+            if (ratioA > 0) pBody.angVel.addScaledVector(_worldAxis, -ratioA);
+          };
+
+          applyLimitAxis(corrX, _relAngVel.x, 1, 0, 0);
+          applyLimitAxis(corrY, _relAngVel.y, 0, 1, 0);
+          applyLimitAxis(corrZ, _relAngVel.z, 0, 0, 1);
+        }
+      }
+    }
+
+    // Интеграция позиции и ориентации.
+    // ★ Пустые кости (invInertia=0) — жёстко без вращения.
+    for (let i = 0; i < bones.length; i++) {
+      const b = bones[i];
+      if (b.invMass === 0) continue;
+      if (b.invInertia === 0) b.angVel.set(0, 0, 0);
+      b.pos.x += b.vel.x * sdt;
+      b.pos.y += b.vel.y * sdt;
+      b.pos.z += b.vel.z * sdt;
+      integrateQuat(b.quat, b.angVel, sdt);
+    }
+
+    syncVisualFromRigidBodies();
+    rootContainer.updateMatrixWorld(true);
+    for (let i = 0; i < bones.length; i++) {
+      const cubes = bones[i].cubes;
+      for (let c = 0; c < cubes.length; c++) {
+        updateCubeOBBCache(cubes[c]);
+      }
+    }
+
+    // Коллизия кубиков с полом
+    for (let i = 0; i < bones.length; i++) {
+      const b = bones[i];
+      for (let cIdx = 0; cIdx < b.cubes.length; cIdx++) {
+        const cube = b.cubes[cIdx];
+        if (!cube.worldCollide) continue;
+
+        const extentY =
+          cube.hx * Math.abs(cube.ax0y) +
+          cube.hy * Math.abs(cube.ax1y) +
+          cube.hz * Math.abs(cube.ax2y);
+        const bottomY = cube.cy - extentY;
+
+        if (bottomY < 0) {
+          b.pos.y += -bottomY;
+
+          const sx = cube.ax0y < 0 ? cube.hx : -cube.hx;
+          const sy = cube.ax1y < 0 ? cube.hy : -cube.hy;
+          const sz = cube.ax2y < 0 ? cube.hz : -cube.hz;
+
+          const contactX = cube.cx + cube.ax0x * sx + cube.ax1x * sy + cube.ax2x * sz;
+          const contactZ = cube.cz + cube.ax0z * sx + cube.ax1z * sy + cube.ax2z * sz;
+
+          const rx = contactX - b.pos.x;
+          const ry = -b.pos.y;
+          const rz = contactZ - b.pos.z;
+
+          const vcx = b.vel.x + (b.angVel.y * rz - b.angVel.z * ry);
+          const vcy = b.vel.y + (b.angVel.z * rx - b.angVel.x * rz);
+          const vcz = b.vel.z + (b.angVel.x * ry - b.angVel.y * rx);
+
+          if (vcy < 0) {
+            const mEffN = getEffectiveMass(b.invMass, b.invInertia, rx, ry, rz, 0, 1, 0);
+            const jn = -vcy * mEffN;
+            applyImpulseAtPoint(b, 0, jn, 0, rx, ry, rz);
+
+            const mEffTx = getEffectiveMass(b.invMass, b.invInertia, rx, ry, rz, 1, 0, 0);
+            const mEffTz = getEffectiveMass(b.invMass, b.invInertia, rx, ry, rz, 0, 0, 1);
+            const maxFric = jn * 0.45;
+            const jtx = THREE.MathUtils.clamp(-vcx * mEffTx, -maxFric, maxFric);
+            const jtz = THREE.MathUtils.clamp(-vcz * mEffTz, -maxFric, maxFric);
+            applyImpulseAtPoint(b, jtx, 0, jtz, rx, ry, rz);
+
+            b.angVel.x *= 0.90;
+            b.angVel.z *= 0.90;
+          }
+        }
+      }
+    }
+
+    // ★ Коллизия с полом для пустых костей УБРАНА — иначе корень стартует на y=0
+    //   и каждый подшаг дёргается между гравитацией и отталкиванием от пола.
+    //   Пустые кости свободно падают; остановка детей о пол + суставы держат корень.
+
+    // Коллизия между костями (только включённые пары)
+    for (let p = 0; p < bonePairs.length; p++) {
+      const bA = bonePairs[p][0];
+      const bB = bonePairs[p][1];
+      if (!canPairCollide(bA.name, bB.name)) continue;
+      if (bA.invMass === 0 && bB.invMass === 0) continue;
+
+      for (let ca = 0; ca < bA.cubes.length; ca++) {
+        const cubeA = bA.cubes[ca];
+        for (let cb = 0; cb < bB.cubes.length; cb++) {
+          const cubeB = bB.cubes[cb];
+          if (testOBBFast(cubeA, cubeB) && satOverlap > 0.0005) {
+            const wSum = bA.invMass + bB.invMass;
+            if (wSum < 1e-8) continue;
+            const sep = Math.min(satOverlap * 0.35, 0.012);
+            bA.pos.x -= satNx * sep * (bA.invMass / wSum);
+            bA.pos.y -= satNy * sep * (bA.invMass / wSum);
+            bA.pos.z -= satNz * sep * (bA.invMass / wSum);
+            bB.pos.x += satNx * sep * (bB.invMass / wSum);
+            bB.pos.y += satNy * sep * (bB.invMass / wSum);
+            bB.pos.z += satNz * sep * (bB.invMass / wSum);
+
+            const midX = (cubeA.cx + cubeB.cx) * 0.5;
+            const midY = (cubeA.cy + cubeB.cy) * 0.5;
+            const midZ = (cubeA.cz + cubeB.cz) * 0.5;
+            const rAx = midX - bA.pos.x, rAy = midY - bA.pos.y, rAz = midZ - bA.pos.z;
+            const rBx = midX - bB.pos.x, rBy = midY - bB.pos.y, rBz = midZ - bB.pos.z;
+
+            const vAx = bA.vel.x + (bA.angVel.y * rAz - bA.angVel.z * rAy);
+            const vAy = bA.vel.y + (bA.angVel.z * rAx - bA.angVel.x * rAz);
+            const vAz = bA.vel.z + (bA.angVel.x * rAy - bA.angVel.y * rAx);
+            const vBx = bB.vel.x + (bB.angVel.y * rBz - bB.angVel.z * rBy);
+            const vBy = bB.vel.y + (bB.angVel.z * rBx - bB.angVel.x * rBz);
+            const vBz = bB.vel.z + (bB.angVel.x * rBy - bB.angVel.y * rBx);
+            const vRelN = (vBx - vAx) * satNx + (vBy - vAy) * satNy + (vBz - vAz) * satNz;
+
+            if (vRelN < 0) {
+              const effA = getEffectiveMass(bA.invMass, bA.invInertia, rAx, rAy, rAz, satNx, satNy, satNz);
+              const effB = getEffectiveMass(bB.invMass, bB.invInertia, rBx, rBy, rBz, satNx, satNy, satNz);
+              const effAB = (effA > 0 && effB > 0) ? (effA * effB) / (effA + effB) : 0;
+              const jn = -vRelN * effAB * 0.95;
+              applyImpulseAtPoint(bA, -satNx * jn, -satNy * jn, -satNz * jn, rAx, rAy, rAz);
+              applyImpulseAtPoint(bB, satNx * jn, satNy * jn, satNz * jn, rBx, rBy, rBz);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  syncVisualFromRigidBodies();
+}
+
+const _tmpPivotWorld = new THREE.Vector3();
+const _tmpWorldQuat = new THREE.Quaternion();
+const _tmpParentWorldQuat = new THREE.Quaternion();
+const _tmpLocalQuat = new THREE.Quaternion();
+
+function syncVisualFromRigidBodies() {
+  const actualRoot = actualRootCache || findActualRoot();
+  if (!actualRoot) return;
+
+  _tmpPivotWorld.copy(actualRoot.localPivotOffset).applyQuaternion(actualRoot.quat).add(actualRoot.pos);
+  actualRoot.group.position.copy(_tmpPivotWorld);
+  actualRoot.group.quaternion.copy(actualRoot.quat);
+  actualRoot.group.updateMatrixWorld(true);
+
+  for (let i = 0; i < bones.length; i++) {
+    const b = bones[i];
+    if (!b.parent) continue;
+    b.parent.group.getWorldQuaternion(_tmpParentWorldQuat);
+    _tmpLocalQuat.copy(_tmpParentWorldQuat).invert().multiply(b.quat);
+    b.group.quaternion.copy(_tmpLocalQuat);
+    b.group.updateMatrixWorld(true);
+  }
+}
+
+const _capEuler = new THREE.Euler(0, 0, 0, 'ZYX');
+
+function captureKeyframe() {
+  const frame = {};
+  const actualRoot = actualRootCache || findActualRoot();
+  bones.forEach(b => {
+    _capEuler.setFromQuaternion(b.group.quaternion, 'ZYX');
+    const rot = [
+      Number((-THREE.MathUtils.radToDeg(_capEuler.x)).toFixed(2)),
+      Number((-THREE.MathUtils.radToDeg(_capEuler.y)).toFixed(2)),
+      Number((THREE.MathUtils.radToDeg(_capEuler.z)).toFixed(2))
+    ];
+    if (b === actualRoot) {
+      frame[b.name] = {
+        position: [
+          Number((-b.group.position.x / PX).toFixed(2)),
+          Number((b.group.position.y / PX).toFixed(2)),
+          Number((b.group.position.z / PX).toFixed(2))
+        ],
+        rotation: rot
+      };
+    } else {
+      frame[b.name] = { rotation: rot };
+    }
+  });
+  keyframes.push({ time: Number(simTime.toFixed(4)), data: frame });
+}
+
+function exportAnimationJSON() {
+  if (keyframes.length === 0) captureKeyframe();
+
+  const animName = (document.getElementById('anim-name').value || 'animation.ragdoll.physics').trim();
+  const loopVal = document.getElementById('anim-loop').value;
+  const loopType = loopVal === 'true' ? true : (loopVal === 'false' ? false : loopVal);
+  const format = document.getElementById('anim-format').value;
+
+  const animObj = {
+    loop: loopType,
+    animation_length: Number(simTime.toFixed(4)),
+    bones: {}
+  };
+
+  const actualRoot = actualRootCache || findActualRoot();
+
+  bones.forEach(b => {
+    const boneOut = {};
+    if (format === 'advanced') {
+      boneOut.rotation = {};
+      keyframes.forEach(kf => {
+        if (!kf.data[b.name]) return;
+        const tStr = kf.time.toFixed(4);
+        boneOut.rotation[tStr] = { post: kf.data[b.name].rotation, lerp_mode: 'catmullrom' };
+      });
+      if (b === actualRoot) {
+        boneOut.position = {};
+        keyframes.forEach(kf => {
+          if (!kf.data[b.name]?.position) return;
+          const tStr = kf.time.toFixed(4);
+          boneOut.position[tStr] = { post: kf.data[b.name].position, lerp_mode: 'catmullrom' };
+        });
+      }
+    } else {
+      boneOut.rotation = {};
+      keyframes.forEach(kf => {
+        if (!kf.data[b.name]) return;
+        const tStr = kf.time.toFixed(4);
+        boneOut.rotation[tStr] = kf.data[b.name].rotation;
+      });
+      if (b === actualRoot) {
+        boneOut.position = {};
+        keyframes.forEach(kf => {
+          if (!kf.data[b.name]?.position) return;
+          const tStr = kf.time.toFixed(4);
+          boneOut.position[tStr] = kf.data[b.name].position;
+        });
+      }
+    }
+    animObj.bones[b.name] = boneOut;
+  });
+
+  const out = { format_version: "1.8.0", animations: {} };
+  out.animations[animName] = animObj;
+
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const safeName = animName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+  a.download = safeName + '.json';
+  a.click();
+  setStatus(`Экспортировано: ${keyframes.length} кадров, loop=${loopType}, ${format} -> ${safeName}.json`);
+}
+
+function analyzeAnimationFile(json) {
+  const infoEl = document.getElementById('anim-info');
+  if (!json.animations || typeof json.animations !== 'object') {
+    infoEl.textContent = '❌ Не найден раздел "animations".';
+    return;
+  }
+
+  const lines = [];
+  let totalAppliedLimits = 0;
+  let totalAnimations = 0;
+
+  const extractRangeFromKeyframes = (rotationData) => {
+    const ranges = { x: [Infinity, -Infinity], y: [Infinity, -Infinity], z: [Infinity, -Infinity] };
+    const processVec = (vec) => {
+      if (!Array.isArray(vec) || vec.length < 3) return;
+      ranges.x[0] = Math.min(ranges.x[0], vec[0]); ranges.x[1] = Math.max(ranges.x[1], vec[0]);
+      ranges.y[0] = Math.min(ranges.y[0], vec[1]); ranges.y[1] = Math.max(ranges.y[1], vec[1]);
+      ranges.z[0] = Math.min(ranges.z[0], vec[2]); ranges.z[1] = Math.max(ranges.z[1], vec[2]);
+    };
+    if (Array.isArray(rotationData)) processVec(rotationData);
+    else if (typeof rotationData === 'object') {
+      Object.values(rotationData).forEach(kf => {
+        if (Array.isArray(kf)) processVec(kf);
+        else if (kf && typeof kf === 'object') {
+          if (kf.pre) processVec(kf.pre);
+          if (kf.post) processVec(kf.post);
+        }
+      });
+    }
+    return ranges;
+  };
+
+  Object.entries(json.animations).forEach(([animName, anim]) => {
+    totalAnimations++;
+    const loop = anim.loop === undefined ? '—' : JSON.stringify(anim.loop);
+    const len = anim.animation_length !== undefined ? anim.animation_length + 'с' : 'static';
+    lines.push(`▶ ${animName}  [loop=${loop}, len=${len}]`);
+    if (!anim.bones) { lines.push('   (нет костей)'); return; }
+
+    const boneNames = Object.keys(anim.bones);
+    lines.push(`   Костей: ${boneNames.length}`);
+    boneNames.forEach(bName => {
+      const bData = anim.bones[bName];
+      const bone = boneByName.get(bName);
+      if (!bData.rotation) return;
+      const ranges = extractRangeFromKeyframes(bData.rotation);
+      if (ranges.x[0] === Infinity) return;
+      const rx = [Math.round(ranges.x[0]), Math.round(ranges.x[1])];
+      const ry = [Math.round(ranges.y[0]), Math.round(ranges.y[1])];
+      const rz = [Math.round(ranges.z[0]), Math.round(ranges.z[1])];
+      if (bone) {
+        bone.limits.x = [rx[0], rx[1]];
+        bone.limits.y = [ry[0], ry[1]];
+        bone.limits.z = [rz[0], rz[1]];
+        totalAppliedLimits++;
+        lines.push(`   ✓ ${bName}: X[${rx[0]},${rx[1]}] Y[${ry[0]},${ry[1]}] Z[${rz[0]},${rz[1]}]`);
+      } else {
+        lines.push(`   · ${bName}: X[${rx[0]},${rx[1]}] Y[${ry[0]},${ry[1]}] Z[${rz[0]},${rz[1]}] (нет в модели)`);
+      }
+    });
+    lines.push('');
+  });
+
+  infoEl.textContent = lines.join('\n');
+  if (selectedBone) {
+    document.getElementById('lim-x-min').value = selectedBone.limits.x[0];
+    document.getElementById('lim-x-max').value = selectedBone.limits.x[1];
+    document.getElementById('lim-y-min').value = selectedBone.limits.y[0];
+    document.getElementById('lim-y-max').value = selectedBone.limits.y[1];
+    document.getElementById('lim-z-min').value = selectedBone.limits.z[0];
+    document.getElementById('lim-z-max').value = selectedBone.limits.z[1];
+  }
+  renderBonesAndCubesUI();
+  setStatus(`Анализ: ${totalAnimations} анимаций, лимиты применены для ${totalAppliedLimits} костей.`);
+}
+
+function renderBonesAndCubesUI() {
+  const listEl = document.getElementById('bones-list');
+  listEl.innerHTML = '';
+
+  bones.forEach(b => {
+    const card = document.createElement('div');
+    card.className = 'bone-card' + (selectedBone === b ? ' selected' : '');
+
+    const header = document.createElement('div');
+    header.className = 'bone-header';
+    header.onclick = () => selectBone(b);
+
+    const title = document.createElement('span');
+    title.textContent = `${b.name} (${b.cubes.length})`;
+    header.appendChild(title);
+
+    if (b.cubes.length > 0) {
+      const boneAllLabel = document.createElement('label');
+      boneAllLabel.onclick = e => e.stopPropagation();
+      const chkBoneAll = document.createElement('input');
+      chkBoneAll.type = 'checkbox';
+      chkBoneAll.checked = b.cubes.every(c => c.worldCollide);
+      chkBoneAll.onchange = () => {
+        b.cubes.forEach(c => setCubeWorldCollide(c, chkBoneAll.checked));
+        renderBonesAndCubesUI();
+      };
+      boneAllLabel.append(chkBoneAll, 'Мир');
+      header.appendChild(boneAllLabel);
+    }
+
+    card.appendChild(header);
+
+    if (b.cubes.length > 0) {
+      const sub = document.createElement('div');
+      sub.className = 'cubes-sublist';
+
+      b.cubes.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'cube-row';
+
+        const lbl = document.createElement('span');
+        lbl.textContent = c.label;
+
+        const chkWrap = document.createElement('label');
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = c.worldCollide;
+        chk.onchange = () => {
+          setCubeWorldCollide(c, chk.checked);
+          renderBonesAndCubesUI();
+        };
+        chkWrap.append(chk, 'collide');
+
+        row.append(lbl, chkWrap);
+        sub.appendChild(row);
+      });
+
+      card.appendChild(sub);
+    }
+
+    listEl.appendChild(card);
+  });
+}
+
+function setCubeWorldCollide(cube, enabled) {
+  cube.worldCollide = enabled;
+  cube.mesh.material.transparent = !enabled;
+  cube.mesh.material.opacity = enabled ? 1.0 : 0.5;
+}
+
+function renderCollideList() {
+  const listEl = document.getElementById('collide-list');
+  listEl.innerHTML = '';
+
+  if (!selectedBone) {
+    listEl.innerHTML = '<div style="color:#94a3b8; font-size:11px; padding:4px;">Выберите кость</div>';
+    return;
+  }
+
+  const others = bones.filter(b => b !== selectedBone && b.cubes.length > 0);
+
+  if (others.length === 0) {
+    listEl.innerHTML = '<div style="color:#94a3b8; font-size:11px; padding:4px;">Нет других костей с кубиками</div>';
+    return;
+  }
+
+  others.forEach(other => {
+    const isEnabled = canPairCollide(selectedBone.name, other.name);
+    const isParentChild = (selectedBone.parent === other || other.parent === selectedBone);
+
+    const row = document.createElement('div');
+    row.className = 'collide-item';
+
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = isEnabled;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = other.name + (isParentChild ? ' (parent/child)' : '');
+    nameSpan.style.flex = '1';
+    nameSpan.style.fontWeight = '600';
+    nameSpan.style.color = isParentChild ? '#f59e0b' : '#f1f5f9';
+
+    const stateSpan = document.createElement('span');
+    stateSpan.className = isEnabled ? 'badge-true' : 'badge-false';
+    stateSpan.textContent = isEnabled ? 'true' : 'false';
+
+    cb.onchange = () => {
+      setPairCollision(selectedBone.name, other.name, cb.checked);
+      stateSpan.className = cb.checked ? 'badge-true' : 'badge-false';
+      stateSpan.textContent = cb.checked ? 'true' : 'false';
+    };
+
+    label.appendChild(cb);
+    label.appendChild(nameSpan);
+    label.appendChild(stateSpan);
+    row.appendChild(label);
+    listEl.appendChild(row);
+  });
+}
+
+function selectBone(bone) {
+  selectedBone = bone;
+  document.getElementById('sel-bone-name').textContent = bone ? bone.name : '-';
+
+  bones.forEach(b => {
+    b.cubes.forEach(c => {
+      c.mesh.material.emissive.setHex(b === bone ? 0x1e40af : 0x000000);
+    });
+  });
+
+  if (!bone) return;
+  document.getElementById('lim-x-min').value = bone.limits.x[0];
+  document.getElementById('lim-x-max').value = bone.limits.x[1];
+  document.getElementById('lim-y-min').value = bone.limits.y[0];
+  document.getElementById('lim-y-max').value = bone.limits.y[1];
+  document.getElementById('lim-z-min').value = bone.limits.z[0];
+  document.getElementById('lim-z-max').value = bone.limits.z[1];
+
+  renderBonesAndCubesUI();
+  renderCollideList();
+}
+
+function startSim() {
+  running = true;
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled = false;
+  setStatus('Симуляция и запись запущены... Нажмите Пробел чтобы толкнуть.');
+}
+
+function stopSim() {
+  running = false;
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').disabled = true;
+  setStatus(`Пауза. Записано кадров: ${keyframes.length}`);
+}
+
+const GLOBAL_PUSH_SPEED = 4.5;
+const CLICK_PUSH_SPEED = 5.5;
+const CLICK_PUSH_LIFT = 1.2;
+
+function pushModel(targetBone = null, customImpulse = null, hitPoint = null) {
+  if (!running) startSim();
+
+  if (targetBone) {
+    if (targetBone.invMass === 0) {
+      setStatus(`Кость ${targetBone.name} кинематическая — импульс не действует.`);
+      return;
+    }
+    const imp = customImpulse || new THREE.Vector3(
+      (Math.random() - 0.5) * 2,
+      1.0,
+      (Math.random() - 0.5) * 2
+    ).normalize().multiplyScalar(CLICK_PUSH_SPEED * targetBone.mass);
+
+    const rx = hitPoint ? (hitPoint.x - targetBone.pos.x) : 0;
+    const ry = hitPoint ? (hitPoint.y - targetBone.pos.y) : 0.05;
+    const rz = hitPoint ? (hitPoint.z - targetBone.pos.z) : 0;
+
+    applyImpulseAtPoint(targetBone, imp.x, imp.y, imp.z, rx, ry, rz);
+  } else {
+    const dir = new THREE.Vector3(
+      Math.random() - 0.5,
+      0.15,
+      Math.random() - 0.5
+    ).normalize();
+
+    const tumble = new THREE.Vector3(
+      (Math.random() - 0.5) * 4.5,
+      (Math.random() - 0.5) * 2.5,
+      (Math.random() - 0.5) * 4.5
+    );
+
+    bones.forEach(b => {
+      if (b.invMass === 0) return;
+      b.vel.addScaledVector(dir, GLOBAL_PUSH_SPEED);
+      if (b.invInertia > 0) b.angVel.add(tumble);
+    });
+
+    setStatus(`Толчок: ${GLOBAL_PUSH_SPEED} м/с. Рэгдолл (${totalRagdollMass.toFixed(1)}кг) летит.`);
+  }
+}
+
+document.getElementById('btn-start').onclick = startSim;
+document.getElementById('btn-stop').onclick = stopSim;
+document.getElementById('btn-dl').onclick = exportAnimationJSON;
+document.getElementById('btn-push').onclick = () => pushModel();
+document.getElementById('btn-reset').onclick = () => { resetModelPose(); focusCameraOnModel(); };
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' &&
+      document.activeElement.tagName !== 'SELECT') {
+    e.preventDefault();
+    pushModel();
+  }
+});
+
+document.getElementById('geo-upload').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const cleaned = ev.target.result.replace(/^\uFEFF/, '');
+      buildModel(JSON.parse(cleaned));
+    } catch (err) {
+      setStatus('Ошибка чтения геометрии (.geo / .json): ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById('anim-upload').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const cleaned = ev.target.result.replace(/^\uFEFF/, '');
+      analyzeAnimationFile(JSON.parse(cleaned));
+    } catch (err) {
+      document.getElementById('anim-info').textContent = '❌ Ошибка: ' + err.message;
+    }
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById('world-all-false').onclick = () => {
+  bones.forEach(b => b.cubes.forEach(c => setCubeWorldCollide(c, false)));
+  renderBonesAndCubesUI();
+};
+document.getElementById('world-all-true').onclick = () => {
+  bones.forEach(b => b.cubes.forEach(c => setCubeWorldCollide(c, true)));
+  renderBonesAndCubesUI();
+};
+
+document.getElementById('collide-all-false').onclick = () => {
+  if (!selectedBone) return;
+  bones.forEach(b => {
+    if (b !== selectedBone) setPairCollision(selectedBone.name, b.name, false);
+  });
+  renderCollideList();
+};
+document.getElementById('collide-all-true').onclick = () => {
+  if (!selectedBone) return;
+  bones.forEach(b => {
+    if (b !== selectedBone) setPairCollision(selectedBone.name, b.name, true);
+  });
+  renderCollideList();
+};
+
+['x', 'y', 'z'].forEach(axis => {
+  document.getElementById(`lim-${axis}-min`).onchange = e => {
+    if (selectedBone) selectedBone.limits[axis][0] = Number(e.target.value);
+  };
+  document.getElementById(`lim-${axis}-max`).onchange = e => {
+    if (selectedBone) selectedBone.limits[axis][1] = Number(e.target.value);
+  };
+});
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  const meshes = bones.flatMap(b => b.cubes.map(c => c.mesh));
+  const hits = raycaster.intersectObjects(meshes, false);
+  if (hits.length > 0) {
+    const hit = hits[0];
+    const bone = hit.object.userData.bone;
+    selectBone(bone);
+
+    const dir = raycaster.ray.direction.clone().normalize();
+    const imp = dir.multiplyScalar(CLICK_PUSH_SPEED * bone.mass);
+    imp.y += CLICK_PUSH_LIFT * bone.mass;
+
+    pushModel(bone, imp, hit.point);
+    setStatus(`Клик-толчок по ${bone.name}: Δv=${CLICK_PUSH_SPEED} м/с`);
+  }
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let frameCount = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  if (running) {
+    stepPhysics();
+    simTime += DT;
+    captureKeyframe();
+    frameCount++;
+    if (frameCount % 6 === 0) {
+      setStatus(`Запись... ${simTime.toFixed(2)}с | Кадров: ${keyframes.length}`);
+    }
+  }
+  renderer.render(scene, camera);
+}
+
+buildModel(DEFAULT_MODEL);
+animate();
+</script>
+</body>
+</html>
